@@ -1,7 +1,7 @@
 // Separate from the parent site's service worker. Only cache this release's public app shell.
-const prefix='zero-world-shell-'
-const version=prefix+'1.0.0-r1'
 const root=self.registration.scope
+const prefix='zero-world:'+new URL(root).pathname+':shell:'
+const version=prefix+'1.0.0-r2'
 const resources=['./','index.html','mark.svg','manifest.webmanifest','style.css','worlds.css','architecture.css',
  'app.js','core.js','icons.js','landscape.js','settings.js','practice.js','journal.js','guide.js','worlds.js','architecture.js']
 const urls=resources.map(path=>new URL(path,root).href)

@@ -32,4 +32,4 @@ The optional `python3 smoke.py` integration check requires Python Playwright and
 
 ## Release
 
-The site repository mounts the tested `web-release` commit at `world-zero-1.0` through its existing submodule workflow. Keep the entry out of homepage navigation. Use relative asset URLs. For a new release, update the shell version in `sw.js`, verify the asset list, test, then advance the release branch to the tested commit. Close earlier app tabs to allow a waiting worker to activate.
+The site repository mounts the tested `web-release` commit at `zero-world-1.0` through its existing submodule workflow. Keep the entry out of homepage navigation. Use relative asset URLs. For a new release, update the shell version in `sw.js`, verify the asset list, test, then advance the release branch to the tested commit. Close earlier app tabs to allow a waiting worker to activate.

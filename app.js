@@ -168,4 +168,24 @@ function refreshDay(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()})
 setInterval(refreshDay,60000)
 render()
-if('serviceWorker' in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname)))navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>status('Offline installation unavailable. Your journal still works while the page is open.'))
+async function installOffline(){
+ const workers=navigator.serviceWorker
+ const current=await workers.register('./sw.js',{scope:'./'})
+ // Retire only the previous installation of this app. Leave the root
+ // worker, other apps, and the journal in origin storage untouched.
+ if(current.scope!==new URL('/zero-world-1.0/',location.origin).href)return
+ const previous=new URL('/world-zero-1.0/',location.origin)
+ const old=await workers.getRegistration(previous.href)
+ if(old?.scope===previous.href && old.active?.scriptURL===new URL('sw.js',previous).href){
+  await old.unregister()
+  // The HTTP cache is separate from Cache Storage. Revalidate the two
+  // former document URLs once so an old bookmark sees the site's 404.
+  await Promise.allSettled([previous,new URL('index.html',previous)].map(url=>
+   fetch(url,{cache:'reload',redirect:'error',referrerPolicy:'no-referrer'})))
+
+ }
+ if('caches' in window)await caches.delete('zero-world-shell-1.0.0-r1')
+}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname))){
+ installOffline().catch(()=>status('Offline installation unavailable. Your journal still works while the page is open.'))
+}

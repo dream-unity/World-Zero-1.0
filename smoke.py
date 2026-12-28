@@ -10,10 +10,10 @@ from urllib.parse import urlsplit
 class Static(SimpleHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_GET(self):
-        if not self.path.startswith('/world-zero-1.0/'):
+        if not self.path.startswith('/zero-world-1.0/'):
             self.send_error(404)
             return
-        self.path=self.path[len('/world-zero-1.0'):]
+        self.path=self.path[len('/zero-world-1.0'):]
         super().do_GET()
 
 def checks(b, url, width):
@@ -25,7 +25,14 @@ def checks(b, url, width):
     page.set_default_timeout(6500)
     page.goto(url)
     page.wait_for_selector('canvas')
-    page.wait_for_function("!!navigator.serviceWorker.controller",timeout=16000)
+    page.evaluate("""async () => {
+        const workers=navigator.serviceWorker
+        if (workers.controller) return
+        await new Promise((resolve, reject)=>{
+            const timer=setTimeout(()=>reject(Error('Worker did not activate')),16000)
+            workers.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve()}, {once:true})
+        })
+    }""")
     def data():
         return page.evaluate("JSON.parse(localStorage.getItem('zw.life.1'))")
     def click(sel):
@@ -110,6 +117,6 @@ if __name__ == '__main__':
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None)
         for width in (390,1366,320):
-            checks(browser,'http://127.0.0.1:%d/world-zero-1.0/'%server.server_port,width)
+            checks(browser,'http://127.0.0.1:%d/zero-world-1.0/'%server.server_port,width)
         browser.close()
     server.shutdown()
