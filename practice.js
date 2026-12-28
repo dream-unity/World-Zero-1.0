@@ -1,4 +1,7 @@
-import {queue,levels,day,uid,after,types,plan,recordEvent,tagsOf,promptFor,makeLesson} from './core.js'
+import {mountVoice} from './voice.js'
+import {phases,titleFor,unpack,promptAt,milestones} from './evolution.js'
+import {directions} from './return.js'
+import {queue,levels,day,uid,after,recordEvent,tagsOf} from './core.js'
 import {suggest,suggestAI,aiAvailability} from './guide.js'
 
 export function practice(api){
@@ -10,22 +13,23 @@ export function practice(api){
  const badge=l=>`<span class="chip ${isDue(l)?'due':''}">${countLabel(l)}</span>`
  function wisdom(root){
   const due=queue(db)
-  root.innerHTML=heading('Practice','Wisdom','Rehearse a lesson, try it in life, then decide whether it still holds.',btn('New lesson','newLesson','primary','plus'))+
+  root.innerHTML=heading('Your deck','Flashcards','Follow an idea from the conversation to the next choice you make.',btn('Import lessons','distil','primary','upload')+btn('New lesson','newLesson','','plus'))+
    `<div class="stack">
    <div class="panel between"><div><h2>${due.length?due.length+' due for review':db.lessons.some(l=>!l.archived)?'Reviews complete':'Start your collection'}</h2>
-   <p class="muted">${due.length?'Recall and application are tracked separately.':db.lessons.some(l=>!l.archived)?'Next review on '+format(db.lessons.filter(l=>!l.archived).map(l=>l.due).sort()[0])+'.':'Explore a practice question or add a lesson of your own.'}</p></div>
+   <p class="muted">${due.length?'Come to each question before seeing your earlier answer.':db.lessons.some(l=>!l.archived)?'Next review on '+format(db.lessons.filter(l=>!l.archived).map(l=>l.due).sort()[0])+'.':'Try a card or bring one back from a conversation.'}</p></div>
    ${btn(due.length?'Start review':db.lessons.some(l=>!l.archived)?'Practise early':'Try a starter lesson','review','','arrow')}</div>
    ${db.lessons.length?`<div class="tabs" id="filters">${['Current','Due','Applied','Needs revision','Archived'].map((s,i)=>`<button data-filter="${i}" aria-pressed="${i===0}">${s}</button>`).join('')}</div>
-   <div id="lessonlist" class="stack"></div>`:`<div class="panel empty"><div class="eyebrow">From experience to judgment</div><h3>When would your lesson change?</h3>
-   <p>Add a cue, a possible action and an exception. You’ll practise the choice without having to replay the original story.</p>
-   ${link('Find a lesson in Worlds →','worlds')}</div>`}</div>`
+   <div id="lessonlist" class="stack"></div>`:`<div class="panel empty"><div class="eyebrow">Explore</div><h3>How will a card change?</h3>
+   <p>With each return the question changes. Test an objection, reverse the outcome, then compare your new answer with your earlier self.</p>
+   ${link('See three examples →','samples')}</div>`}</div>`
   if(!db.lessons.length)return
   const show=idx=>{
    root.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.filter)===idx)))
    const list=db.lessons.filter(l=>[!l.archived,isDue(l),!l.archived&&[5,6].includes(l.level),!l.archived&&l.level===7,l.archived][idx])
    root.querySelector('#lessonlist').innerHTML=list.map(l=>`<button class="panel entry" data-cmd="lesson:${l.id}"><div>
    <div class="between">${badge(l)}<small class="muted">${l.reviews.length} reviews · ${l.events.length} check-ins</small></div>
-   <strong style="margin:14px 0">${esc(l.text)}</strong>
+   <strong style="margin:14px 0">${esc(l.card?.title||l.text)}</strong>
+   <div class="muted">${phases[l.phase??0]}${l.card?.source?' · '+esc(l.card.source):''}</div>
    ${chips(l.tags)}${l.events.length?`<div class="muted" style="margin-top:9px">${l.events.some(e=>e.level>=0)?esc(levels[l.level]):'No opportunity yet'}</div>`:''}
    </div>${icon('arrow')}</button>`).join('')||'<p class="muted">No lessons in this group yet.</p>'
   }
@@ -73,8 +77,8 @@ export function practice(api){
     if(!commit(d=>{
      const l=d.lessons.find(o=>o.id===id)
      if(['text','cue','action','exception'].some(k=>l[k]!==values[k])){
-      l.revisions.push({date:day(),text:l.text,cue:l.cue,action:l.action,exception:l.exception})
-      l.stage=-1;l.due=day();l.level=0
+      l.revisions.push({date:day(),text:l.text,cue:l.cue,action:l.action,exception:l.exception,card:l.card})
+      l.stage=-1;l.phase=0;l.due=day();l.level=0
      }
      Object.assign(l,values)
     }))return
@@ -87,22 +91,41 @@ export function practice(api){
  function openLesson(id){
   const l=get(id);if(!l)return
   const evidence=l.events.filter(o=>o.level>=0)
-  dialog('Lesson',`<div class="between">${badge(l)}${link('Revise','edit:'+id)}</div>
-   <h2>${esc(l.text)}</h2>${chips(l.tags)}
-   ${[['Cue',l.cue],['Action',l.action],['Exception',l.exception]].map(([s,v])=>v?`<div><div class="tiny">${s}</div><p class="pre">${esc(v)}</p></div>`:'').join('')}
-   ${!l.archived?`<div class="row">${btn('Practise','review:'+id,'primary')}${btn('Log application','log:'+id)}${btn('Set intention','intent:'+id)}</div>`:''}
-   <hr><div class="grid2"><div><div class="tiny">Recall</div><p>${l.reviews.length} reviews</p></div><div><div class="tiny">Real-world use</div><p>${evidence.length?esc(levels[l.level]):'No opportunity recorded'}</p></div></div>
-   ${l.sources.length?`<details><summary>Source experiences (${l.sources.length})</summary>${l.sources.map(s=>exp(s)?link(esc(exp(s).title),'event:'+s):'').join('')}</details>`:''}
+  const c=unpack(l)
+  const r=dialog(titleFor(l),`<div class="between">${badge(l)}${link('Revise card','reviseCard:'+id)}</div>
+   <h3>${esc(l.text)}</h3>
+   ${c.source?`<p class="small muted">${esc(c.source)}</p>`:''}
+   ${!l.archived?`<div class="row">${btn(isDue(l)?'Review now':'Practise early','review:'+id,'primary','arrow')}${btn('Log application','log:'+id)}${btn('Set intention','intent:'+id)}</div>`:''}
+   ${directions(c,esc)}
+   <div class="stack"><div class="tiny">In your own voice</div><div data-voice></div></div>
+   <hr><div class="grid2"><div><div class="tiny">Next encounter</div><p>${l.archived?'Archived':phases[l.phase??0]}</p></div><div><div class="tiny">Real-world use</div><p>${evidence.length?esc(levels[l.level]):'No opportunity recorded'}</p></div></div>
+   <div class="row">${btn('Debate in ChatGPT','debate:'+id)}${btn('Import a revision','revision:'+id)}${btn('Export card','exportCard:'+id)}</div>
+   <details><summary>Original moment and review questions</summary><div class="stack">
+   ${c.quote?`<blockquote class="echo">${esc(c.quote)}</blockquote>`:''}
+   ${c.scene?`<p class="pre">${esc(c.scene)}</p>`:''}
+   ${phases.map((phase,i)=>`<div><div class="tiny">Day ${milestones[i]} · ${phase}</div><p>${esc(promptAt(l,i).question)}</p>
+    ${!i?c.branches.map(b=>`<p class="small muted">${esc(b.choice)} → ${esc(b.question)}</p>`).join('')+`<p class="muted">${esc(c.followup)}</p><p class="muted">${esc(c.personal)}</p>`:''}</div>`).join('')}
+   <p class="muted small">Days show a typical first cycle. A change of mind, a late review or a real event can alter the schedule.</p>
+   <button class="btn" id="try-stages">Preview all six stages</button></div></details>
+   <details><summary>Relationships and sources</summary>${chips(l.tags)}
+    ${l.sources.map(s=>exp(s)?link(esc(exp(s).title),'event:'+s):'').join('')}
+    ${link('Edit connections','edit:'+id)}</details>
    ${l.events.length?`<details><summary>Application history</summary>${[...l.events].reverse().map(t=>`<p class="muted small">${format(t.date)} · ${t.level===-1?'No opportunity yet':levels[t.level]}</p><p class="pre">${esc(t.note)}</p><br>`).join('')}</details>`:''}
-   ${l.reviews.length?`<details><summary>Review history</summary>${[...l.reviews].reverse().map(t=>`<p class="muted small">${format(t.date)} · ${esc(t.kind)} · ${esc(t.grade)}</p><p class="pre">${esc(t.answer)}</p><br>`).join('')}</details>`:''}
+   ${l.reviews.length?`<details><summary>Review history · ${l.reviews.length}</summary>${[...l.reviews].reverse().map(t=>`<div class="stack panel"><p class="muted small">${format(t.date)} · ${esc(t.kind)}</p>
+    ${t.question?`<p class="pre">${esc(t.question)}</p>`:''}
+    ${t.choice?`<p class="muted">${esc(t.choice)}</p>`:''}
+    <p class="pre">${esc(t.answer)}</p><p class="echo">${esc(t.grade)}</p><p class="pre">${esc(t.reflection)}</p>
+    ${t.then?`<p class="muted small">At the time · ${esc(t.then)}</p>`:''}</div>`).join('')}</details>`:''}
    ${l.revisions.length?`<details><summary>Earlier versions</summary>${[...l.revisions].reverse().map(t=>`<p class="muted small">${format(t.date)}</p><p>${esc(t.text)}</p><p class="muted">${[t.cue,t.action,t.exception].filter(Boolean).map(esc).join(' · ')}</p><br>`).join('')}</details>`:''}
    <div class="between">${link(l.archived?'Restore to practice':'Archive lesson','archive:'+id)}${link('Delete lesson','remove:'+id)}</div>`)
+   api.onClose(mountVoice(r.querySelector('[data-voice]'),l,api,true))
+   r.querySelector('#try-stages').onclick=()=>api.trial(c,true)
  }
  function archive(id){
   if(commit(d=>{const l=d.lessons.find(o=>o.id===id);l.archived=!l.archived})){close();render();toast(get(id).archived?'Lesson archived.':'Lesson restored.')}
  }
  function remove(id){
-  confirmAction('Delete this lesson?','Its revisions, reviews and check-ins will also be deleted. Experiences and intentions will remain.','Delete lesson',()=>{
+  confirmAction('Delete this lesson?','Its voice note, revisions, reviews and check-ins will also be deleted. Experiences and intentions will remain.','Delete lesson',()=>{
    if(commit(d=>{d.lessons=d.lessons.filter(l=>l.id!==id);d.intentions.forEach(t=>{if(t.lessonId===id)t.lessonId=''})})){close();render();toast('Lesson deleted.')}
   },()=>openLesson(id))
  }
@@ -133,62 +156,10 @@ export function practice(api){
     }
    })){
     close();render()
-    if(level===7)newLesson(null,id)
+    if(level===7)api.commands.reviseCard(id)
     else toast(level===-1?'No penalty. Your previous integration level is unchanged.':'Application recorded.')
    }
   }
- }
- function review(id){
-  if(document.querySelector('dialog').open)close()
-  const active=db.lessons.filter(l=>!l.archived).sort((a,b)=>a.due.localeCompare(b.due))
-  const starter=!active.length
-  const sample=makeLesson({text:'I can value part of an experience without letting it decide the meaning of the whole.',cue:'One awkward conversation dominates my memory of a day I otherwise enjoyed.',action:'Name two parts of the day and judge each against its own purpose.',exception:'A single serious event may deserve priority.',tags:['Attention','Purpose']})
-  const batch=id?[get(id)]:starter?[sample]:queue(db).length?queue(db):active
-  let pos=0,seen=0
-  function show(){
-   if(pos>=batch.length){
-    const r=dialog('Practice complete',`<h2>${seen} ${seen===1?'lesson':'lessons'} reviewed</h2><p class="muted">If a real opportunity comes up, use Log application to record what changed. You can let the rest go for now.</p><div class="row">${btn('View wisdom','wisdom','primary')}${btn('Pause','pause')}${btn('Done','close')}</div>`)
-    return
-   }
-   const l=batch[pos]
-   let type=starter?2:l.reviews.length%types.length,answer=''
-   function question(){
-    const card=promptFor(l,type)
-    const r=dialog(starter?'Starter practice':`Review ${pos+1} of ${batch.length}`,`
-     <div class="between"><div class="eyebrow">${starter?'Fictional example':isDue(l)?'Due now':'Early practice'}</div>
-     <select aria-label="Question type" id="kind" style="width:auto;max-width:100%;font-size:14px">${types.map((t,i)=>`<option value="${i}" ${type===i?'selected':''}>${t}</option>`).join('')}</select></div>
-     <div class="panel stack"><h3>${esc(card.cue)}</h3><p>${esc(card.question)}</p></div>
-     ${field('Your response · Optional','answer',answer,'Think it through or write your response…',3)}
-     <div class="row"><button class="btn primary" id="reveal">Reveal lesson</button>${starter?'':'<button class="btn" id="skip">Skip</button>'}</div>`)
-    r.querySelector('#kind').onchange=evt=>{type=Number(evt.target.value);answer=r.querySelector('textarea').value;question()}
-    if(!starter)r.querySelector('#skip').onclick=()=>{pos++;show()}
-    r.querySelector('#reveal').onclick=()=>{answer=r.querySelector('textarea').value.trim();reveal(card)}
-   }
-   function reveal(card){
-    const r=dialog('Compare your response',`
-     <div class="tiny">${esc(card.kind)}</div><p>${esc(card.question)}</p>
-     ${answer?`<div class="panel"><small class="muted">Your response</small><p class="pre">${esc(answer)}</p></div>`:''}
-     <h2>${esc(l.text)}</h2>
-     ${l.action?`<div><div class="eyebrow">A possible action</div>${esc(l.action)}</div>`:''}
-     ${l.exception?`<div><div class="eyebrow">When it changes</div>${esc(l.exception)}</div>`:''}
-     ${starter?`<div class="row"><button class="btn primary" id="keep">Make this lesson mine</button>${btn('Explore Worlds','worlds')}${btn('Done','close')}</div>`:`
-     <hr><p>How readily did the lesson come to mind?</p>
-     <div class="grades">${['Again','Hard','Good','Easy'].map(g=>`<button class="btn" data-grade="${g}">${g}<small>${format(plan(l,g.toLowerCase()).due).split(' ').slice(0,2).join(' ')}</small></button>`).join('')}</div>
-     <p class="small muted">Your rating schedules recall. Record actual use separately in Wisdom.${isDue(l)?'':' Early success keeps the scheduled date.'}</p>
-     ${link('This lesson needs revision','edit:'+l.id)}`}`)
-    if(starter){r.querySelector('#keep').onclick=()=>newLesson(null,'',sample);return}
-    r.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{
-     const grade=b.dataset.grade
-     if(commit(d=>{
-      const item=d.lessons.find(o=>o.id===l.id)
-      Object.assign(item,plan(item,grade.toLowerCase()))
-      item.reviews.push({grade,kind:card.kind,answer,date:day()})
-     })){pos++;seen++;render();show()}
-    })
-   }
-   question()
-  }
-  show()
  }
  function generate(root){
   const sorted=[...db.intentions].sort((a,b)=>Number(a.done)-Number(b.done)||(a.check||'z').localeCompare(b.check||'z'))
@@ -257,5 +228,5 @@ export function practice(api){
    if(commit(d=>d.intentions=d.intentions.filter(o=>o.id!==id))){close();render()}
   },()=>openPlan(id))
  }
- return {wisdom,openLesson,newLesson,log,generate,intention,commands:{newLesson:()=>newLesson(),edit:id=>newLesson(null,id),lesson:openLesson,review,log,archive,remove,plan:openPlan,intention:()=>intention(),intent:id=>intention(id),sampleIntent:()=>intention('',{cue:'I notice I’m rushing to a conclusion',action:'name a second explanation',check:after(3)})}}
+ return {wisdom,openLesson,newLesson,log,generate,intention,commands:{newLesson:()=>newLesson(),edit:id=>newLesson(null,id),lesson:openLesson,log,archive,remove,plan:openPlan,intention:()=>intention(),intent:id=>intention(id),sampleIntent:()=>intention('',{cue:'I notice I’m rushing to a conclusion',action:'name a second explanation',check:after(3)})}}
 }

@@ -1,3 +1,4 @@
+import {validVoice} from './voice.js'
 export const intervals=[1,3,7,14,30,90,180]
 export const levels=[
  'Still making sense of it','Understand it in principle','Recognised it afterwards',
@@ -44,7 +45,7 @@ export function recordEvent(l,level,note,source='',today=day()){
  l.events.push({date:today,level,note,source})
  if(level===-1)return
  l.level=level
- if(level===7||level<2){l.due=today;l.stage=-1}
+ if(level===7||level<2){l.due=today;l.stage=-1;l.phase=level===7?1:0}
  else if(level<4)l.due=[l.due,after(1,today)].sort()[0]
 }
 export const types=['Recollection','Reconstruction','Differentiation','Counterfactual','Perspective','Contradiction','Transfer','Simulation','Generation','Release']
@@ -89,12 +90,27 @@ export function assertDB(db){
  db.experiences.forEach(checkExperience)
  if(db.draft!==null)checkExperience(db.draft)
  for(const l of db.lessons){
+  if(l.voice!==undefined&&!validVoice(l.voice))fail()
+  if(l.phase!==undefined)num(l.phase,0,5)
+  const checkCard=c=>{
+   if(c===undefined)return
+   if(!obj(c))fail()
+   for(const k of ['title','question','reversal','transfer','application','maturation','zero','quote','source','followup','personal']){
+    if(c[k]!==undefined&&typeof c[k]!=='string')fail()
+   }
+   if(c.branches!==undefined){
+    if(arr(c.branches).length>6)fail()
+    c.branches.forEach(b=>strings(b,['choice','question']))
+   }
+  }
+  checkCard(l.card)
   strings(l,['text','cue','action','exception']);refs(l.tags);arr(l.sources).forEach(ident)
   date(l.due);num(l.stage,-1,6);num(l.level,0,7)
   if(typeof l.archived!=='boolean')fail()
-  arr(l.revisions).forEach(r=>{strings(r,['text']);date(r.date)})
+  arr(l.revisions).forEach(r=>{strings(r,['text']);date(r.date);checkCard(r.card);for(const k of ['cue','action','exception'])if(r[k]!==undefined&&typeof r[k]!=='string')fail()})
   arr(l.events).forEach(e=>{strings(e,['note','source']);num(e.level,-1,7);date(e.date)})
-  arr(l.reviews).forEach(r=>{strings(r,['answer','kind','grade']);date(r.date)})
+  arr(l.reviews).forEach(r=>{strings(r,['answer','kind','grade']);date(r.date)
+   for(const k of ['reflection','choice','question','then','response'])if(r[k]!==undefined&&typeof r[k]!=='string')fail()})
  }
  for(const p of db.intentions){
   strings(p,['cue','action','lessonId','check','result'])

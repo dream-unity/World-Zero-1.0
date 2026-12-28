@@ -1,5 +1,9 @@
+import {exchange} from './exchange.js'
+import {returns} from './return.js'
+import {examples} from './examples.js'
+import {phases,titleFor} from './evolution.js'
 import {day,queue,makeLesson,assertDB,fresh} from './core.js'
-import {icon,illustration} from './icons.js'
+import {icon} from './icons.js'
 import {paintLake} from './landscape.js'
 import {renderWorlds,resetWorlds} from './worlds.js'
 import {renderArchitecture} from './architecture.js'
@@ -44,7 +48,9 @@ window.addEventListener('storage',e=>{
  if((e.key===key||e.key===null)&&localStorage.getItem(key)!==raw)
   status('Another tab changed this journal. Reload before saving to see those changes.')
 })
-const nav={return:'Return',experiences:'Experiences',wisdom:'Wisdom',worlds:'Worlds',architecture:'Architecture',generate:'Generate'}
+const primary={return:'Return',converse:'Converse',distil:'Distil',wisdom:'Flashcards',more:'More'}
+const tools={experiences:'Experiences',worlds:'Worlds',architecture:'Architecture',generate:'Generate'}
+const nav={...primary,...tools}
 const brand=`<a class="brand" href="#return"><img src="./mark.svg" alt="">Zero World<sup>1.0</sup></a>`
 const btn=(label,cmd,cls='',i='')=>`<button type="button" class="btn ${cls}" data-cmd="${cmd}">${i?icon(i):''}${label}</button>`
 const sq=(i,cmd,label)=>`<button type="button" class="square" data-cmd="${cmd}" aria-label="${label}" title="${label}">${icon(i)}</button>`
@@ -74,37 +80,42 @@ function confirmAction(title,detail,label,fn,cancel=close){
 function saveLesson(data){if(!data.text?.trim())return false;const l=makeLesson(data);if(!commit(d=>d.lessons.unshift(l)))return false;chrome();return l}
 const page=()=>Object.keys(nav).includes(location.hash.slice(1))?location.hash.slice(1):'return'
 function go(route){if(modal.open)close();if(location.hash==='#'+route)render();else location.hash=route}
-const api={db,format,icon,esc,btn,sq,field,link,heading,dialog,commit,toast,replace:next=>{if(!replace(next))return false;resetWorlds();return true},saveLesson,go,render,close,confirmAction,chips,
+const api={db,format,icon,esc,btn,sq,field,link,heading,dialog,commit,toast,replace:next=>{if(!replace(next))return false;resetWorlds();x.reset();return true},saveLesson,go,render,close,confirmAction,chips,
  onClose(fn){cleanup=fn},get original(){return locked?raw:null}}
-const j=journal(api),p=practice(api)
-Object.assign(api,j,p)
+const j=journal(api),p=practice(api),x=exchange(api),study=returns(api)
+Object.assign(api,j,p,x,study)
 function chrome(){
  const count=queue(db).length
- const items=mobile=>Object.keys(nav).map(k=>`<a class="nav-item" href="#${k}" ${page()===k?'aria-current="page"':''}>${icon(k)}${mobile&&k==='architecture'?'Map':mobile&&k==='experiences'?'Journal':nav[k]}${!mobile&&k==='wisdom'&&count?`<span class="count">${count}</span>`:''}</a>`).join('')
+ const items=mobile=>Object.keys(primary).map(k=>`<a class="nav-item" href="#${k}" ${(page()===k||k==='more'&&Object.hasOwn(tools,page()))?'aria-current="page"':''}>${icon(k)}${mobile&&k==='wisdom'?'Cards':nav[k]}${!mobile&&k==='wisdom'&&count?`<span class="count">${count}</span>`:''}</a>`).join('')
  $('#sidebar').innerHTML=`${brand}<nav aria-label="Sections">${items(false)}</nav><footer><button class="nav-item" data-cmd="help">${icon('guide')}How it works</button><button class="nav-item" data-cmd="settings">${icon('settings')}Settings</button><div class="local">${icon('lock')}${ephemeral?'Session only':'Stored on this device'}</div></footer>`
  $('#dock').innerHTML=items(true)
- $('#head').innerHTML=`${brand}<div class="date">${icon('calendar')}${format(day(),true)}</div><div class="row">${sq('search','search','Search everything')}${sq('guide','help','How it works').replace('square','square mobile')}${sq('settings','settings','Settings and backups').replace('square','square mobile')}${page()!=='return'?btn('Capture','capture','desktop','plus'):''}</div>`
+ $('#head').innerHTML=`${brand}<div class="date">${icon('calendar')}${format(day(),true)}</div><div class="row">${sq('search','search','Search everything')}${sq('guide','help','How it works').replace('square','square mobile')}${sq('settings','settings','Settings and backups').replace('square','square mobile')}${page()!=='distil'&&page()!=='return'?btn('Import lessons','distil','desktop','upload'):''}</div>`
 }
-const prompts=['What surprised you today, and what did it change?','What did you assume today that you could leave open?','What felt valuable, even though it didn’t go to plan?','Where did you notice an old pattern a little earlier?','Which purpose shaped what you noticed today?','What would you like to experience again, and why?','What are you still carrying that has already taught you enough?']
-let lastDay=day(), lake=null
-let index=Number(day().replaceAll('-',''))%prompts.length,dispose
+let lastDay=day(),lake=null,dispose
+function more(){
+ main.innerHTML=heading('Other practices','More','A place for longer reflections, experiments and intentions.')+`<div class="grid2">
+ ${Object.entries(tools).map(([key,title],i)=>`<button class="panel entry" data-cmd="${key}">${icon(key)}<div><strong>${title}</strong><span class="muted">${['Write or dictate a moment in your journal.','Test a choice in two versions of a story.','Trace connections between your experiences.','Choose an action and arrange a check-in.'][i]}</span></div>${icon('arrow')}</button>`).join('')}
+ </div><div class="actions section">${btn(db.draft?'Resume entry':'Capture experience','capture','','plus')}${btn('Pause','pause','','pause')}${btn('Settings and backups','settings','','settings')}</div>`
+}
 function home(){
- const due=queue(db).length
- const cards=[
- ['Review wisdom',due?`${due} lesson${due===1?'':'s'} due for review`:db.lessons.some(l=>!l.archived)?'Practise ahead of schedule':'Try a starter lesson','review','#9ae2cd'],
- ['Explore a world','See how one detail changes a choice','worlds','#c1b5fd'],
- ['Set an intention','Choose a response for next time','intention','#f2b787']
- ]
+ const due=queue(db)
+ const active=db.lessons.filter(l=>!l.archived).sort((a,b)=>a.due.localeCompare(b.due))
  const pending=db.intentions.filter(t=>!t.done&&t.check&&t.check<=day())
+ const next=due[0]||active[0]
+ const count=due.length
  main.innerHTML=`<section class="hero"><canvas aria-hidden="true"></canvas><div class="hero-copy">
- <div class="eyebrow">${icon('spark')}Daily reflection</div><h1>Return to <em>zero.</em></h1>
- <p>What happened today that you want to learn from?</p>
- <div class="actions">${btn(db.draft?'Resume experience':'Capture experience','capture','primary',db.draft?'pen':'plus')}${btn('Pause','pause','subtle','pause')}</div></div></section>
+ <div class="eyebrow">${icon('spark')}${count?count+' card'+(count>1?'s':'')+' due today':next?'Your next return · '+format(next.due):'Flashcards from conversations'}</div><h1>Return to <em>zero.</em></h1>
+ <p>${next?esc(titleFor(next).slice(0,74))+' · '+phases[next.phase??0]:'What did you discover in a conversation that you want to carry into your life?'}</p>
+ <div class="actions">${btn(count?'Start review':next?'Practise early':'Try a flashcard','review','primary','arrow')}${btn('Import lessons','distil','subtle','upload')}</div></div></section>
  ${pending.length?`<div class="between panel section"><span>${pending.length} intention${pending.length>1?'s are':' is'} ready to revisit.</span>${link('Check in →','generate')}</div>`:''}
- <section class="section"><div class="between"><h2>Today’s practice</h2></div><div class="tiles">${cards.map(([title,description,cmd,tint],i)=>`<button class="panel tile" data-cmd="${cmd}" style="--tint:${tint}">${illustration(i)}${icon('diagonal')}<strong>${title}</strong><span>${description}</span></button>`).join('')}</div></section>
- <section class="section"><div class="between"><h2>Reflection prompt</h2>${sq('refresh','shuffle','Another reflection prompt')}</div>
- <div class="panel prompt"><span class="prompt-icon">${icon('pen')}</span><div class="ask" id="prompt" aria-live="polite">${esc(prompts[index])}</div>${btn('Reflect','reflect','','arrow')}</div></section>
- ${db.experiences.length?`<section class="section"><div class="between"><h2>Recent experiences</h2>${link('View all →','experiences')}</div><div class="stack">${db.experiences.slice(0,3).map(j.eventRow).join('')}</div></section>`:''}`
+ ${next?`<section class="section"><div class="between"><h2>In your deck</h2>${link('View all →','wisdom')}</div><div class="stack">
+  ${active.slice(0,3).map(l=>`<button class="entry panel" data-cmd="review:${l.id}"><div><div class="tiny">${phases[l.phase??0]} · ${l.due<=day()?'Due today':format(l.due)}</div><strong>${esc(titleFor(l))}</strong>${l.card?.question?`<span class="cut muted">${esc((l.phase??0)===0?l.card.question:l.card.source)}</span>`:''}</div>${icon('arrow')}</button>`).join('')}
+ </div></section>`:''}
+ <section class="section"><div class="between"><h2>${next?'From a conversation':'Bring your own lessons'}</h2></div>
+ <div class="panel prompt"><span class="prompt-icon">${icon('converse')}</span><div class="ask"><small class="eyebrow">Converse · Distil · Return</small>Turn a ChatGPT debate into cards that change with you.</div>${btn('Get the prompt','converse','','arrow')}</div></section>
+ <section class="section"><div class="between"><h2>Try a story</h2>${link('Choose examples →','samples')}</div>
+ <div class="tiles">${examples.map((c,i)=>`<button class="panel tale" data-cmd="sample:${i}"><div class="study-sky art-${i}" aria-hidden="true"><i></i></div><div class="between"><strong>${esc(c.title)}</strong>${icon('arrow')}</div><p class="muted">${esc(['A walk home after hearing no.','An artist with nothing left to prove.','A small pleasure by the kitchen sink.'][i])}</p></button>`).join('')}</div></section>
+ <div class="between section">${link(db.draft?'Resume experience':'Capture experience','capture')}${link('Take a pause','pause')}</div>`
  const canvas=main.querySelector('canvas')
  if(lake)canvas.replaceWith(lake);else lake=canvas
  dispose=paintLake(lake)
@@ -114,6 +125,9 @@ function render(){
  const route=page()
  document.title=nav[route]+' · Zero World 1.0'
  if(route==='return')home()
+ if(route==='converse')x.converse(main)
+ if(route==='distil')x.distil(main)
+ if(route==='more')more()
  if(route==='experiences')j.experiences(main)
  if(route==='wisdom')p.wisdom(main)
  if(route==='generate')p.generate(main)
@@ -136,9 +150,11 @@ function pause(){
  }
 }
 function help(){
- dialog('How Zero World works',`<p>Start with an experience or try a practice world. Use <b>0</b> to leave space for what you don’t know and <b>1</b> to choose a direction. You can do both at once.</p>
- ${[['Experiences','Write or dictate a moment. Sort observations from interpretations, then trace what shaped the experience and what it shaped in you.'],['Wisdom','Save a lesson in your own words. Review it through ten kinds of questions. Recall and real-world use are tracked separately.'],['Worlds','Respond to two fictional situations. Change one detail and see whether your reasoning changes.'],['Architecture','Use the same relationship names across entries to connect experiences and test generalisations.'],['Generate','Create an if–then intention. Check in when an opportunity occurs. Review what happened and revise your lesson.']].map(([t,s])=>`<div><h3>${t}</h3><p class="muted">${s}</p></div>`).join('')}
- <hr><p class="small muted">Entries stay in this browser’s site storage. Use Settings to export a backup before changing devices or clearing site data. The optional system dictation service may process audio remotely.</p><div class="actions">${btn('Capture experience','capture','primary')}${btn('Explore Worlds','worlds')}</div>`)
+ dialog('How Zero World works',`<h3>0 · What can stay open?</h3><p>Let uncertainty remain where it belongs. Keep the part of the experience that taught you something.</p>
+ <h3>1 · What will you choose?</h3><p>Take one deliberate step. That step can be a pause. Ask whether the outcome you released still directs what you choose.</p>
+ <hr>${[['Converse','In a ChatGPT conversation, paste the extraction prompt. It asks for up to three lessons worth revisiting.'],['Distil','Paste the response or open the card file, try each proposal and approve only what you want to keep.'],['Return','Face a moment, a serious objection, the opposite outcome, a new context, a real choice and your former self. The usual days are 1, 3, 7, 14, 30 and 90.'],['Flashcards','Open any card to record a voice note, review its history or challenge the idea. You can disagree, revise or retire it. There is no score for feeling strongly.'],['More','Your journal, fictional Worlds, map and intentions are all still here.']].map(([t,s])=>`<div><h3>${t}</h3><p class="muted">${s}</p></div>`).join('')}
+ <hr><p class="small muted">Entries stay in this browser. Back up in Settings before changing devices. Opening ChatGPT sends no card data. System dictation in Experiences can use a remote speech service.</p>
+ <div class="actions">${btn('Get the prompt','converse','primary')}${btn('Import lessons','distil')}</div>`)
 }
 function search(){
  const r=dialog('Search everything',`<input type="search" aria-label="Search journal" placeholder="Search experiences, lessons and intentions"><div class="stack" id="found"></div>`)
@@ -146,12 +162,12 @@ function search(){
  const update=()=>{
   const term=input.value.toLowerCase().trim()
   const list=[...db.lessons.map(l=>[l,'Wisdom',l.text,'lesson']),...db.experiences.map(e=>[e,'Experience',e.title,'event']),...db.intentions.map(t=>[t,'Intention',t.action,'plan']),...db.resets.map(e=>[e,'Reflection',e.keep||e.release,'reset'])]
-  out.innerHTML=list.filter(([o])=>JSON.stringify(o).toLowerCase().includes(term)).map(([o,label,t,action])=>`<button class="option" data-cmd="${action}:${o.id}"><span><small class="eyebrow">${label}</small><br>${esc(t.slice(0,150))}</span></button>`).join('')||'<p class="muted">No entries found.</p>'
+  out.innerHTML=list.filter(([o])=>JSON.stringify({...o,voice:undefined}).toLowerCase().includes(term)).map(([o,label,t,action])=>`<button class="option" data-cmd="${action}:${o.id}"><span><small class="eyebrow">${label}</small><br>${esc(t.slice(0,150))}</span></button>`).join('')||'<p class="muted">No entries found.</p>'
  }
  input.oninput=update;update();input.focus()
 }
-const commands={...p.commands,...j.commands,help,close,search,pause,settings:()=>settings(api),
- reflect:()=>j.capture(prompts[index]),shuffle:()=>{index=(index+1)%prompts.length;$('#prompt').textContent=prompts[index]}}
+const commands={...p.commands,...j.commands,...x.commands,...study.commands,help,close,search,pause,settings:()=>settings(api)}
+api.commands=commands
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-cmd]')
  if(!el)return
@@ -160,14 +176,22 @@ document.addEventListener('click',e=>{
  else if(Object.hasOwn(commands,cmd))commands[cmd](id)
 })
 document.addEventListener('keydown',e=>{if(!modal.open&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search()}})
-window.addEventListener('hashchange',()=>{if(modal.open)close();render();window.scrollTo(0,0);main.focus({preventScroll:true})})
+function route(){
+ if(modal.open)close()
+ const hash=location.hash
+ if(hash==='#walk-home'||hash==='#examples')history.replaceState(null,'',hash==='#examples'?'#distil':'#return')
+ render();window.scrollTo(0,0);main.focus({preventScroll:true})
+ if(hash==='#walk-home')commands.sample(0)
+ if(hash==='#examples')commands.samples()
+}
+window.addEventListener('hashchange',route)
 function refreshDay(){
  if(day()===lastDay||modal.open||!['return','wisdom','generate'].includes(page()))return
- lastDay=day();index=Number(lastDay.replaceAll('-',''))%prompts.length;render()
+ lastDay=day();render()
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()})
 setInterval(refreshDay,60000)
-render()
+route()
 async function installOffline(){
  const workers=navigator.serviceWorker
  const current=await workers.register('./sw.js',{scope:'./'})

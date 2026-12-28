@@ -248,7 +248,7 @@ export function settings(api) {
     <p class="muted">Zero World keeps its journal in this browser. Anyone using this browser profile may see it. Clearing site data or ending a private session can erase your entries.</p>
     <hr>
     <h3>Back up your journal</h3>
-    <p class="small muted">Include experiences, lessons, review history, intentions, returns and any saved draft.</p>
+    <p class="small muted">Include experiences, flashcards, voice notes, review history, intentions, returns and any saved draft.</p>
     <div class="row">
       <button class="btn primary" data-protect ${supported?'':'disabled'}>Protected backup</button>
       <button class="btn" data-plain>Plain JSON</button>

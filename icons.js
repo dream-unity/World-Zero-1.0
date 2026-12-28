@@ -1,4 +1,10 @@
 const paths={
+ converse:'M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2H9l-6 4ZM7 8h10M7 12h6',
+ distil:'M3 4h18l-7 8v6l-4 3v-9Z',
+ more:'M4 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2M12 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2M20 11a1 1 0 1 1 0 2 1 1 0 1 1 0-2',
+ copy:'M8 8h13v13H8ZM15 4V3H3v12h1',
+ upload:'M12 16V3M7 8l5-5 5 5M4 15v6h16v-6',
+ 
  return:'M18 6a9 9 0 1 1-6-2M18 2v5h-5',
  experiences:'M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 3v18M10 8h6M10 12h4',
  wisdom:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',

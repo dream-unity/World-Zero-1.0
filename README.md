@@ -1,35 +1,56 @@
 # Zero World 1.0
 
-An experience journal and practice tool for turning everyday situations into revisable lessons. This is a standalone, dependency-free application. The six views work together.
+A browser-based deck for revisiting decisions and ideas from conversations. It runs without a build step or an account.
 
-1. **Return** to an open starting point. Capture a moment, take a pause or consider a daily prompt.
-2. **Experiences** holds your original account. Separate observation, feeling, inference, imagination, desire and uncertainty. Trace each relationship before and after an experience, then choose how to relate to it next.
-3. **Wisdom** holds editable lessons with a cue, a possible response and a condition that could change it. Link more than one source if appropriate. Choose a question, respond and reveal the lesson. Check real-world use independently.
-4. **Worlds** has six themes and eighteen fictional pairs. Decide twice, changing a single detail. Compare readings, practise transfer and optionally keep an edited lesson.
-5. **Architecture** connects entries that share a named relationship. Inspect sources and compare another experience to test whether a principle transfers.
-6. **Generate** turns a lesson or independent idea into a concrete if–then intention. Check in on a chosen date or when the opportunity occurs. The app shows due check-ins when opened.
+## Bring a conversation into your deck
 
-## What gets repeated
+1. Open [Converse](https://philosophyofintelligence.life/zero-world-1.0/#converse). Copy the extraction prompt into a ChatGPT conversation you have already had. It asks for zero to three distinct cards, using only experiences and words supported by that conversation.
+2. Copy the reply or download its JSON file. In [Distil](https://philosophyofintelligence.life/zero-world-1.0/#distil), use **Paste** or **Open file**. You can also paste manually, drag a file onto the box, or use a single sentence. When the clipboard API is unavailable, use the standard paste menu on your device.
+3. Try, edit and select the proposals. Saving adds the selected cards to your deck. A repeated lesson is marked as a duplicate. To change an existing card, import one proposal and select that card under **Save as**. Compare the changes first. An approved revision keeps earlier versions, reviews, links and any voice note.
+4. Open Return to begin. Try [The walk home](https://philosophyofintelligence.life/zero-world-1.0/#walk-home) or [choose examples](https://philosophyofintelligence.life/zero-world-1.0/#examples) without saving anything.
 
-The original experience is available on demand. The scheduled question presents a cue and a changing task, leaving the personal account out of the review by default. Ten prompt types cover recall, reconstruction, differentiation, counterfactual thinking, perspective, contradiction, transfer, simulation, generation and release.
+The app cannot read a ChatGPT account. Interpretation happens in the conversation. For a raw excerpt, the local line picker uses word patterns, so check the speaker and context. Some browsers also expose an optional device model to propose a short draft. Model downloads may be large. A debate prompt includes selected card text and, when chosen after a review, the response you can inspect before copying. You control what you paste.
 
-Recall intervals use calendar days in local time. New lessons are due immediately. Good advances one interval and Easy advances two through 1, 3, 7, 14, 30, 90 and 180 days. Hard steps back and Again schedules tomorrow. Early successful reviews keep the scheduled date. This is a transparent experimental schedule, with no claim of equivalence to FSRS or a validated measure of wisdom.
+## What returns
 
-Real-world check-ins record self-reported recognition and application separately. No opportunity leaves integration and recall intact. A level below 2 or a counterexample brings a lesson back today. Retrospective or in-the-moment recognition shortens a distant review to tomorrow. Material revisions keep previous versions and restart practice. Archived lessons leave the queue.
+The first review is due immediately. On a typical first cycle, encounters fall on days 1, 3, 7, 14, 30 and 90. The six stages cover the original feeling or question, genuine opposition, a reversed outcome, transfer to a different context, a real choice and a conversation with your earlier self. Days are calculated in the device’s calendar. Late reviews preserve the next gap. Early practice leaves the due date alone unless you change your mind.
 
-## Data and trust
+An opening choice can lead to its own question, a further change of perspective and a personal decision. Answer silently or write anything you want to revisit. The lesson, earlier answers and questions responding to your last reflection appear after turning the card. Leave a practice without recording it at any time before saving. Example previews are unscheduled. Keeping a fictional example saves its card text only.
 
-- The route is unlisted and public. There is no account, password gate, telemetry, cloud sync or remote inference endpoint. Never check a real journal into the repository.
-- The working journal and current experience draft use this browser's local storage under `zw.life.1`. They are readable to this browser profile and scripts on the same origin. Private browsing, storage limits and clearing data can affect persistence. Export backups from Settings before changing browser, clearing storage or switching device. A protected export encrypts only that file. Keep the passphrase separately. Restoring replaces this journal after confirmation.
-- The local guide suggests excerpts and questions with rules. Review them before saving. The additional language-model button appears only on supported browsers with an available or downloadable on-device model. No private key or server is required. A model download may be large. Dictation uses the system's speech recognition when available and may process audio through the browser vendor. Text entry works independently.
-- The service worker is scoped to this directory and caches a fixed list of public assets. After a successful first installation the app can reopen offline. Practice drafts in Worlds last only for the current page session.
+- Remembering, feeling, recognising and acting prompt different follow-ups. Only reported recognition and action create real-life check-ins. No opportunity at the application stage leaves the stage intact and moves a due check-in three days ahead.
+- A changed understanding brings maturation forward to tomorrow. Disagreement brings opposition forward to tomorrow. You can immediately debate, revise or archive either card. A revision restarts the six encounters.
+- At maturation, remembering alone schedules opposition in seven days, feeling schedules transfer in fourteen, recognising schedules application in thirty and acting schedules maturation in ninety. This is an experimental schedule. There is no wisdom score.
+- Older lessons enter the new cycle on their existing due dates. Experience journals, fictional Worlds, the relationship map and intentions are under More. Existing review history remains readable.
 
-## Run and test
+## Exchange format
 
-Serve the project directory over HTTPS or localhost. From a machine with Python 3 and Node 20 or later, run `npm start` and open http://127.0.0.1:4173/. Run `npm test` for the Node test suite. There is no package installation or bundler required for the app.
+```json
+{
+  "format": "zero-world/cards-1",
+  "cards": [
+    {
+      "title": "The unfinished sketch",
+      "scene": "Imagine your sketchbook is an hour away from being seen by anyone.",
+      "question": "Which line would you draw if it stayed private?",
+      "branches": [
+        {"choice": "The difficult one.", "question": "What about it interests you?"}
+      ],
+      "lesson": "I can make time for work I find interesting even when the result may stay private."
+    }
+  ]
+}
+```
 
-The optional `python3 smoke.py` integration check requires Python Playwright and Chromium. Set CHROMIUM_PATH to a local Chromium binary if necessary. It serves the release under its real subpath on an ephemeral loopback port and uses isolated contexts. It checks small and large screens, practice, check-ins, drafts, source linking, the map, practice worlds, backup restoration and offline navigation.
+Only `lesson` is required. Optional strings include `title`, `scene`, `question`, `followup`, `personal`, `objection`, `reversal`, `transfer`, `application`, `maturation`, `zero`, `one`, `quote` and `source`. Supply up to six `branches` as choice/question pairs. Keep quotes verbatim. Each import accepts up to 30 cards and 512 Ki UTF-16 code units. See `transfer.js` for field limits, the extraction prompt and supported Markdown labels. Single-card export includes the text and questions only. Exchange data cannot set schedules, IDs, recordings or history.
 
-## Release
+## Storage
 
-The site repository mounts the tested `web-release` commit at `zero-world-1.0` through its existing submodule workflow. Keep the entry out of homepage navigation. Use relative asset URLs. For a new release, update the shell version in `sw.js`, verify the asset list, test, then advance the release branch to the tested commit. Close earlier app tabs to allow a waiting worker to activate.
+The route is public and unlisted. No journal data belongs in the repository. The browser stores the working journal in `zw.life.1` on the site's origin. Anyone using the same browser profile or scripts on the origin may be able to read that data. There is no cloud synchronisation or remote inference endpoint. Use the same device, browser and host when returning. Private browsing, clearing storage and browser limits can affect persistence.
+
+Record up to 15 seconds and 200 KB per card when supported. The browser plays saved audio locally. Storage may fill after a number of recordings. Settings includes plain or passphrase-protected backups with voice notes and review history. Only the protected export file is encrypted. Keep the passphrase separately. Restoring a backup replaces this journal after confirmation. Experience dictation can use the browser vendor’s speech service. New imports and unfinished reviews are held in memory until saved.
+
+## Development and publication
+
+Serve over HTTPS or localhost with Node 20 or newer and Python 3. Use `npm start` for a local preview and `npm test` for the Node suite. Optional browser tests require Python Playwright and Chromium. Set `CHROMIUM_PATH` when using an external Chromium binary. Run `python3 smoke.py` and `python3 exchange_smoke.py`. They use isolated browser contexts and a loopback server under the actual app subpath.
+
+The parent website mounts the tested `web-release` commit as the `zero-world-1.0` submodule. Keep it out of homepage navigation. Use relative URLs. Update the offline asset manifest and version in `sw.js` when releasing changes. The scoped worker caches only public assets. Close older app tabs to let a pending update activate.

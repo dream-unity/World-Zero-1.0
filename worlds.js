@@ -1,5 +1,5 @@
 // Paired situations share a setting. The user responds to each before seeing a reading.
-// No journal data is embedded here. Only an explicit save adds a lesson to Wisdom.
+// No journal data is embedded here. Only an explicit save adds a lesson to Flashcards.
 function pair(title, scene, a, b, question, readingA, readingB, open, lesson, cue, action, exception, tag) {
   return {title, scene, details:[a,b], question, readings:[readingA,readingB], open, lesson, cue, action, exception, tag};
 }
@@ -313,11 +313,11 @@ export function renderWorlds(root, api) {
           <textarea id="ww-transfer" rows="2" maxlength="1500" placeholder="Optional practice note…">${esc(state.application)}</textarea>
         </div>
         <details class="ww-editor" ${state.expanded?'open':''}>
-          <summary>${state.saved?'Saved to Wisdom':'Adapt this lesson and save'}</summary>
+          <summary>${state.saved?'Saved to Flashcards':'Adapt this lesson and save'}</summary>
           <form>
             ${field('text','My lesson',3)}${field('cue','When I notice…')}${field('action','I will…')}${field('exception','Where this may change')}
             <div class="ww-tags">${[subject.tag,test.tag].map(t=>`<span>${esc(t)}</span>`).join('')}</div>
-            ${state.saved?'':`<button class="btn primary" type="submit">Save to Wisdom</button>`}
+            ${state.saved?'':`<button class="btn primary" type="submit">Save to Flashcards</button>`}
           </form>
         </details>
       </div>
@@ -336,7 +336,7 @@ export function renderWorlds(root, api) {
           <div class="ww-body" tabindex="-1" aria-labelledby="ww-question">${i<2?exercise():compare()}</div>
         </div>
       </div>
-      <p class="ww-note muted">Practice notes last while this page stays open. Only lessons you save go into Wisdom.</p>
+      <p class="ww-note muted">Practice notes last while this page stays open. Only lessons you save go into Flashcards.</p>
     </section>`;
     const scope = root.querySelector('.ww-root');
     const find = s => scope.querySelector(s);
@@ -380,7 +380,7 @@ export function renderWorlds(root, api) {
         state.saved=true;
         state.expanded=false;
         if (root.contains(scope)) paint(true);
-        api.toast('Lesson saved to Wisdom');
+        api.toast('Lesson saved to Flashcards');
       };
       find('[data-transfer]').onclick=()=>c+1<subject.cases.length?move(w,c+1):move((w+1)%worlds.length,0);
     }
